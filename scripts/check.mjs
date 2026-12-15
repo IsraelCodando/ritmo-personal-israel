@@ -1,0 +1,3 @@
+﻿import {readdir} from 'node:fs/promises';import {spawnSync} from 'node:child_process';
+const files=['server.mjs','sw.js',...(await readdir('src')).filter(x=>x.endsWith('.js')).map(x=>'src/'+x),...(await readdir('scripts')).filter(x=>x.endsWith('.mjs')).map(x=>'scripts/'+x),...(await readdir('tests')).filter(x=>x.endsWith('.mjs')).map(x=>'tests/'+x)];
+for(const f of files){const r=spawnSync(process.execPath,['--check',f],{stdio:'inherit'});if(r.status!==0)process.exit(1)}console.log(files.length+' módulos passaram na verificação sintática do Node (não é typecheck TypeScript nem lint semântico).');
