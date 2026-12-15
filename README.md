@@ -66,3 +66,10 @@ Lembretes são verificados enquanto a página está executando e, quando dispon�
 A persistência local usa snapshot completo; a suíte desta versão cobre migração e recuperação serializada, e a versão anterior foi verificada por recarregamento no navegador. Sem sincronização multiaba e sem bloqueio concorrente, prefira utilizar uma aba por vez. A interface usa kg/cm; outras unidades não estão implementadas. Comparação fotográfica mostra primeira e última foto. O gráfico de medidas compara primeira/última medição registrada. Progressão é recomendação baseada nas séries e RIR da própria sessão, não prescrição automática. O histórico permite filtros por períodos e por exercício na biblioteca; não há ajuste automático de carga. A capacidade física do kit não pode ser confirmada por código.
 
 Nem todo fluxo recebeu validação ponta a ponta física nesta atualização. Veja TESTES.md para a distinção entre teste unitário, navegador e pendências. Os cenários de teste operaram com registros de teste temporários, não incluídos neste código/ZIP.
+## Atualização 1.4.0 — data no treino e atualização de cache
+
+- Durante a sessão, o cabeçalho mostra dia da semana, data, treino e horário planejados para hoje no fuso de São Paulo. Se o treino em execução for diferente, a interface deixa isso explícito.
+- A montagem sugerida fica imediatamente abaixo do nome do exercício, antes da demonstração.
+- O build mantém os arquivos JavaScript/CSS em uma pasta com versão e hash do conteúdo. O HTML atualizado referencia caminhos novos; o Service Worker anterior não os confunde com módulos antigos.
+- A saída inclui release.json com versão e pasta de assets, e a Vercel recebe cabeçalhos que evitam reutilização de HTML, Service Worker e metadados antigos.
+- Depois de publicar, confira /release.json na mesma origem; deve indicar a versão 1.4.0. Reabra o aplicativo. Não apague os dados do site: sessões e histórico continuam no IndexedDB.

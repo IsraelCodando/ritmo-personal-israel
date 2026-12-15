@@ -98,3 +98,12 @@ test('migração da agenda antiga para 5 dias preserva ciclo confirmado, histór
  old.goals={workouts:4,rest:3,walks:1,minutes:25};old.templates[0].items[0].sets=4;const key='2026-12-29';old.active=D.newSession(old,old.templates[0],key,now);
  const before=structuredClone(old),s=D.migrateState(old,key);assert.deepEqual(old,before);assert.equal(s.programConfirmedOn,old.programConfirmedOn);assert.equal(s.cycleStart,old.cycleStart);assert.equal(s.fullSets,true);assert.deepEqual(s.active,old.active);assert.deepEqual(s.sessions,old.sessions);assert.equal(s.templates[0].items[0].sets,4);assert.equal(s.templates.filter(t=>t.id==='recovery').length,1);assert.equal(s.goals.workouts,5);assert.equal(s.goals.rest,2);assert.equal(s.schedule.find(e=>e.id==='program-1').time,'11:30');assert.equal(s.schedule.some(e=>e.id==='custom-test'),true);assert.deepEqual(D.eventsFor(s,'2027-01-02').map(e=>e.type),['rest']);assert.equal(D.eventsFor(s,'2026-12-19').find(e=>e.type==='walk').title,'Caminhada opcional');assert.equal(D.eventsFor(s,'2026-12-30').find(e=>e.type==='workout').templateId,'recovery');assert.equal(D.migrateState(s,key),s);assert.equal(D.validateBackup({state:s}).weeklyPlanVersion,s.weeklyPlanVersion);
 });
+
+test('cabeçalho do treino mostra data brasileira, plano do dia e sessão diferente sem alterar agenda',()=>{
+ const s=state(),a=D.newSession(s,s.templates[0],date,now);s.active=a;
+ const h=V.sessionDayContext(s,date);
+ assert.match(h,/Terça-feira, 15 de dezembro de 2026/i);assert.match(h,/Programado:/);assert.match(h,/Treino C/);assert.match(h,/Sessão atual: Treino A/);assert.match(h,/v1\.4\.0/);
+ const out=V.session(s);assert.ok(out.indexOf('session-day')<out.indexOf('Montagem sugerida'));assert.ok(out.indexOf('Montagem sugerida')<out.indexOf('Demonstração esquemática'));assert.match(out,/1 × 1,25 kg em cada lado/);
+ assert.match(V.sessionDayContext(s,'2026-12-19'),/Descanso ou atividade livre/);assert.match(V.sessionDayContext(s,'2026-12-19'),/Sessão iniciada em/);
+ assert.equal(s.active.id,a.id);assert.equal(s.sessions.length,0);
+});

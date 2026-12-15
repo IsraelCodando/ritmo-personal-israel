@@ -43,3 +43,8 @@ A versão anterior foi conferida em navegador Chromium integrado, em 390px e 128
 - lint/typecheck: 14 módulos na verificação sintática; build estático concluído.
 - Validação de ZIP, build e JSON UTF-8 sem BOM também executados após extração.
 - Não houve testes ponta a ponta no navegador ou deploy para esta atualização.
+## Atualização 1.4.0 — cache e cabeçalho da sessão
+
+- 33/33 testes aprovados. Novos testes cobrem data brasileira, treino do dia diferente da sessão atual, ordem visual da montagem, build versionado, precache do release gerado e simulação de requisição nova com cache anterior.
+- lint/typecheck: 14 módulos aprovados na checagem sintática Node. Build estático aprovado.
+- Conferência no navegador do deploy anterior: Treino C, instruções de recuperação ativa e carga de peso corporal apareceram na publicação 1.3.0. A versão 1.4.0 ainda não foi publicada nem conferida em produção.
