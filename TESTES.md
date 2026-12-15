@@ -28,3 +28,18 @@ O projeto existente utiliza JavaScript nativo e os comandos lint/typecheck execu
 ## Limitações de validação
 
 A versão anterior foi conferida em navegador Chromium integrado, em 390px e 1280px, incluindo cadastro, treino, recarga de página, caminhada, medidas e agenda. Esses testes não foram repetidos ponta a ponta nesta atualização. As telas atualizadas foram exercitadas por renderização automatizada, e o cache offline por simulação. Não foi testada instalação em Android, GPS real, vibração, áudio, Wake Lock, notificações, modo avião real, importação de arquivo pelo navegador, funcionamento em Vercel de produção nem leitor de tela. Nenhum deploy/push foi realizado nesta atualização. Os registros de teste são sintéticos e não há banco, backup ou histórico real no pacote.
+## Atualização 1.2.0 — inventário e guia de cargas
+
+- 28/28 testes Node aprovados, incluindo os quatro novos testes para inventário real, sete combinações simultâneas, montagem por exercício, peso da barra desconhecido, limites informados, fallback por disponibilidade, estados de interface e migração sem reiniciar o ciclo.
+- npm run lint e npm run typecheck: 14 módulos na verificação sintática.
+- npm run build: dist/ gerado.
+- A seleção de carga é explícita e não muda registros anteriores. Quando o peso da barra é desconhecido, o guia não apresenta a carga total como conhecida.
+- Não foi executado novo teste ponta a ponta em navegador ou validação em produção/Vercel. Não houve push ou deploy.
+## Atualização 1.3.0 — cinco dias úteis
+
+- 30/30 testes Node aprovados, incluindo agenda com cinco sessões nos dias úteis, dois dias leves nas semanas 1–2, transição para quatro dias de força e um leve mediante confirmação e descanso sábado/domingo.
+- Treino C: duas atividades de peso corporal com volume baixo; sessão real, sem progressão de carga, registrada como treino leve.
+- Migração mantém ciclo, horários compatíveis, fichas, histórico e sessão ativa; inventários vazios recebem as anilhas informadas somente uma vez.
+- lint/typecheck: 14 módulos na verificação sintática; build estático concluído.
+- Validação de ZIP, build e JSON UTF-8 sem BOM também executados após extração.
+- Não houve testes ponta a ponta no navegador ou deploy para esta atualização.
