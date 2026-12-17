@@ -43,7 +43,7 @@ export const cycleInfo=[
  ['Progressão','Se estiver recuperado, confirme quatro sessões A/B e C leve na quarta. Não aumente o volume se ainda estiver fatigado.'],
  ['Evolução','Avalie o histórico e a execução; considere pequenos aumentos de carga, sem alterações automáticas.']
 ];
-export const APP_VERSION='1.4.0';
+export const APP_VERSION='1.5.0';
 export const PROGRAM_VERSION=2;
 // Separate revision from the training cycle: updating inventory never resets adaptation or history.
 export const LOAD_GUIDE_VERSION=1;

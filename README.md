@@ -73,3 +73,11 @@ Nem todo fluxo recebeu validação ponta a ponta física nesta atualização. Ve
 - O build mantém os arquivos JavaScript/CSS em uma pasta com versão e hash do conteúdo. O HTML atualizado referencia caminhos novos; o Service Worker anterior não os confunde com módulos antigos.
 - A saída inclui release.json com versão e pasta de assets, e a Vercel recebe cabeçalhos que evitam reutilização de HTML, Service Worker e metadados antigos.
 - Depois de publicar, confira /release.json na mesma origem; deve indicar a versão 1.4.0. Reabra o aplicativo. Não apague os dados do site: sessões e histórico continuam no IndexedDB.
+
+## Atualização 1.5.0 — troca correta de fichas
+
+- A sessão só é retomada automaticamente quando a ficha solicitada e a data são as mesmas. Uma sessão de outro dia ou ficha exige confirmação explícita.
+- Ao confirmar a troca, a sessão anterior é guardada no histórico: concluída se todas as séries foram registradas, cancelada se incompleta, sem excluir os registros de séries.
+- O painel mostra os movimentos da ficha de hoje e um botão identificado pelo nome. O treino em andamento informa quando difere da agenda e permite abrir a ficha correta.
+- Em Perfil, Restaurar fichas A/B/C arquiva as versões personalizadas, restaura as três fichas originais e não altera o histórico. Use apenas se for necessário corrigir fichas editadas.
+- Após publicar a atualização, confira a versão 1.5.0 em /release.json e reabra o aplicativo. Não limpe os dados do site.

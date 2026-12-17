@@ -104,6 +104,29 @@ export function endRest(a,now=Date.now()){a.rest=null;const i=currentItem(a);if(
 export function pauseSession(a,now=Date.now()){a.paused=true;a.timer=timerPause(a.timer,now);a.exerciseTimer=timerPause(a.exerciseTimer,now);if(a.rest)a.rest.timer=timerPause(a.rest.timer,now)}
 export function resumeSession(a,now=Date.now()){a.paused=false;a.timer=timerResume(a.timer,now);if(a.rest)a.rest.timer=timerResume(a.rest.timer,now);else a.exerciseTimer=timerResume(a.exerciseTimer,now)}
 export function finishSession(s,status='completed',difficulty=null,notes='',now=Date.now()){const a=s.active;if(!a)return null;const report={...structuredClone(a),status,duration:elapsed(a.timer,now),difficulty,notes,endedAt:now};s.sessions.push(report);s.active=null;s.lastReport=report.id;return report}
+// Resume only the exact session selected. Other sessions require an explicit switch.
+export function sessionStartDecision(s,templateId,date=dateKey()){
+ return !s.active?'start':s.active.templateId===templateId&&s.active.date===date?'resume':'conflict';
+}
+export function startWorkout(s,templateId,date=dateKey(),{confirmSwitch=false,now=Date.now()}={}){
+ const template=s.templates.find(t=>t.id===templateId);
+ if(!template||!template.items.length||template.items.some(i=>!getExercise(s,i.exerciseId)))throw Error('Ficha indisponível ou com exercícios inválidos.');
+ const decision=sessionStartDecision(s,templateId,date);
+ if(decision==='resume'||(decision==='conflict'&&!confirmSwitch))return {decision,session:s.active};
+ let previous=null;
+ if(decision==='conflict'){
+  const complete=s.active.items.every(i=>i.records.length>=i.sets);
+  previous=finishSession(s,complete?'completed':'cancelled',null,'Encerrado ao confirmar a troca de ficha. Séries registradas preservadas.',now);
+ }
+ s.active=newSession(s,template,date,now);
+ return {decision:'started',session:s.active,previous};
+}
+export function restoreOriginalTemplates(s){
+ const ids=new Set(currentTemplates.map(t=>t.id));
+ s.archivedTemplates??=[];
+ s.archivedTemplates.push(...s.templates.filter(t=>ids.has(t.id)).map(t=>structuredClone(t)));
+ s.templates=[...structuredClone(currentTemplates),...s.templates.filter(t=>!ids.has(t.id))];
+}
 export const weekStats=(s,key=dateKey())=>{const start=weekStart(key),end=shiftDate(start,6);const sessions=s.sessions.filter(x=>x.date>=start&&x.date<=end&&x.status==='completed');const walks=s.walks.filter(x=>x.date>=start&&x.date<=end);return {sessions:sessions.length,walks:walks.length,minutes:Math.floor(walks.reduce((n,w)=>n+w.duration,0)/60000),sets:sessions.reduce((n,a)=>n+completedSets(a),0),duration:sessions.reduce((n,a)=>n+a.duration,0)}};
 export function strengthStats(s,key=dateKey()){
  const completed=s.sessions.filter(a=>a.status==='completed').sort((a,b)=>a.date.localeCompare(b.date)||(a.endedAt??0)-(b.endedAt??0));

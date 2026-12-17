@@ -1,4 +1,4 @@
-﻿import {defaultState,templates as original,cycleInfo,APP_VERSION} from './data.js';
+﻿import {defaultState,cycleInfo,APP_VERSION} from './data.js';
 import * as d from './domain.js';
 import {load,save} from './storage.js';
 import * as ui from './views.js';
@@ -18,7 +18,7 @@ function navTo(p){page=p;modal=null;render();window.scrollTo({top:0,behavior:'in
 function render(){if(!s)return;document.body.classList.toggle('light',s.settings.theme==='light');
  const navMarkup=(arr,cls)=>'<nav class="'+cls+'" aria-label="Navegação">'+arr.map(([id,icon,label])=>'<button data-action="nav" data-page="'+id+'" class="'+(page===id?'active':'')+'" '+(page===id?'aria-current="page"':'')+'><span class="ico" aria-hidden="true">'+icon+'</span><span>'+label+'</span></button>').join('')+'</nav>';
  const content=({inicio:()=>ui.dashboard(s),treinos:()=>ui.workouts(s),biblioteca:()=>ui.library(s,filters),agenda:()=>pages.agenda(s,calendar),evolucao:()=>pages.evolution(s,evo),historico:()=>pages.history(s,hist),cardio:()=>pages.cardio(s),perfil:()=>pages.profile(s),equipamentos:()=>pages.equipment(s),habitos:()=>pages.habits(s),sessao:()=>s.active?ui.session(s):ui.dashboard(s)})[page]?.()??ui.dashboard(s);
- root.innerHTML='<div class="shell"><aside class="sidebar"><div class="brand"><div class="mark">R</div><div>ritmo<small>MEU TREINO</small></div></div>'+navMarkup(nav,'nav')+'<div class="sidebar-foot"><span class="dot"></span> Local e privado<br>Sem conta ou assinatura.<br>Ritmo v'+APP_VERSION+'</div></aside><main class="main">'+(s.active&&page!=='sessao'?'<div class="notice">'+row('<b>Treino em andamento</b>',button('Retomar','resume','primary small'))+'</div>':'')+content+'</main>'+navMarkup(nav.slice(0,5),'bottom')+'</div>'+
+ root.innerHTML='<div class="shell"><aside class="sidebar"><div class="brand"><div class="mark">R</div><div>ritmo<small>MEU TREINO</small></div></div>'+navMarkup(nav,'nav')+'<div class="sidebar-foot"><span class="dot"></span> Local e privado<br>Sem conta ou assinatura.<br>Ritmo v'+APP_VERSION+'</div></aside><main class="main">'+(s.active&&page!=='sessao'?'<div class="notice">'+row('<div><b>Em andamento: '+esc(s.active.name)+'</b><p>'+dateLabel(s.active.date)+'</p></div>',button('Retomar '+s.active.name,'resume','primary small'))+'</div>':'')+content+'</main>'+navMarkup(nav.slice(0,5),'bottom')+'</div>'+
  (modal?'<div class="modal-layer" role="presentation"><section role="dialog" aria-modal="true" aria-label="'+esc(modal.title)+'" class="card modal">'+row('<h2>'+esc(modal.title)+'</h2>',button('Fechar','close','small'))+'<div class="stack">'+modal.content+'</div></section></div>':'');
  drawAll();
 }
@@ -26,7 +26,18 @@ function getForm(el){return Object.fromEntries(new FormData(el))}
 function valid(v,min,max,required=true){const n=d.asNumber(v,min,max);if(required&&n===null)throw Error('Informe valores numéricos válidos.');return n}
 function bool(v){return v==='on'}
 function requireTemplate(id){const t=s.templates.find(x=>x.id===id);if(!t)throw Error('Ficha não encontrada.');if(!t.items.length)throw Error('Adicione exercícios à ficha.');return t}
-function actionStart(id,date){if(s.active){navTo('sessao');return}const t=requireTemplate(id);s.active=d.newSession(s,t,date===d.dateKey()?date:d.dateKey());page='sessao';modal=null;stateChanged();lock();if(d.cycleWeek(s)>2&&!s.fullSets)toast('Adaptação concluída no calendário. Após o treino, confirme o avanço somente se estiver recuperado.')}
+function actionStart(id,date,confirmSwitch=false){
+ const t=requireTemplate(id),today=d.dateKey(),result=d.startWorkout(s,id,today,{confirmSwitch});
+ if(result.decision==='resume'){navTo('sessao');return}
+ if(result.decision==='conflict'){
+  const a=result.session,complete=d.completedSets(a)===d.totalSets(a);
+  showModal('Trocar de treino?', '<div class="notice"><b>Sessão aberta: '+esc(a.name)+'</b><p>'+dateLabel(a.date)+' · '+d.completedSets(a)+' de '+d.totalSets(a)+' séries concluídas.</p></div><h3>Você selecionou '+esc(t.name)+'</h3><p>'+esc(t.subtitle)+'</p><p>Ao trocar de ficha, a sessão anterior será '+(complete?'finalizada':'encerrada como cancelada')+' e suas séries registradas serão preservadas no histórico.</p>'+button('Encerrar anterior e iniciar '+t.name,'switch-session','primary wide','data-id="'+esc(t.id)+'" data-date="'+today+'"')+button('Retomar '+a.name,'resume','wide'));
+  return;
+ }
+ page='sessao';modal=null;stateChanged();window.scrollTo({top:0,behavior:'instant'});lock();
+ if(result.previous)toast('Sessão anterior preservada. '+t.name+' iniciado.');
+ else if(d.cycleWeek(s)>2&&!s.fullSets)toast('Adaptação concluída no calendário. Após o treino, confirme o avanço somente se estiver recuperado.');
+}
 function templateModal(id){const t=requireTemplate(id);showModal(t.name,'<p>'+esc(t.subtitle)+' · '+t.duration+' min · aquecimento '+t.warmup+' min</p>'+t.items.map(i=>{const e=d.getExercise(s,i.exerciseId);return '<div class="list-item"><div><b>'+esc(e?.name)+'</b><p>'+i.sets+' × '+i.min+'–'+i.max+' · '+i.rest+' s descanso · '+esc(i.reference||i.load+' kg')+'</p>'+ui.loadGuideMarkup(s,i)+'</div>'+button('Técnica','exercise','small','data-id="'+esc(i.exerciseId)+'"')+'</div>'}).join('')+button('Iniciar','start','primary','data-id="'+esc(id)+'"')+button('Editar ficha','edit-template','','data-id="'+esc(id)+'"')+button('Duplicar','duplicate-template','','data-id="'+esc(id)+'"')+button('Excluir ficha','delete-template','danger','data-id="'+esc(id)+'"'))}
 function templateEditor(id){const t=s.templates.find(x=>x.id===id);editDraft=t?structuredClone(t):{id:d.uid(),name:'Novo treino',subtitle:'',duration:40,warmup:7,items:[]};renderEditor()}
 function renderEditor(){const t=editDraft;showModal('Editor de ficha',form('template-edit','<div class="field-grid">'+field('Nome','name',t.name)+field('Descrição','subtitle',t.subtitle)+num('Duração estimada (min)','duration',t.duration,1,300)+num('Aquecimento (min)','warmup',t.warmup,0,30)+'</div>'+t.items.map((i,j)=>'<div class="status-box"><div class="row"><b>'+esc(d.getExercise(s,i.exerciseId)?.name)+'</b><div>'+button('↑','template-up','small','data-value="'+j+'"')+button('↓','template-down','small','data-value="'+j+'"')+button('×','template-remove','small danger','data-value="'+j+'"')+'</div></div><div class="field-grid">'+num('Séries','sets'+j,i.sets,1,30)+num('Reps/seg mín.','min'+j,i.min,1,999)+num('Reps/seg máx.','max'+j,i.max,1,999)+num('Descanso (s)','rest'+j,i.rest,0,900)+num('Carga (kg)','load'+j,i.load,0,1000,'0.01')+'</div></div>').join('')+select('Adicionar exercício','addExercise',s.exercises.map(e=>[e.id,e.name]),s.exercises[0]?.id)+button('+ Adicionar exercício','template-add')+'<p>Defina recorrência na Agenda após salvar a ficha.</p>','Salvar ficha'))}
@@ -51,6 +62,7 @@ async function handleAction(el){
  case 'nav':navTo(el.dataset.page);break;
  case 'close':closeModal();break;
  case 'start':actionStart(id,date);break;
+ case 'switch-session':actionStart(id,date,true);break;
   case 'use-load-guide':{const a=s.active,i=d.currentItem(a),g=i&&d.exerciseLoadGuide(s,i),c=g?.choices[v];if(!a||a.rest||!c||c.total===null)throw Error('Informe peso da barra com presilhas antes de usar a sugestão.');const el=document.querySelector('form[data-form=set]');if(!el)break;const f=getForm(el);a.draftInput={reps:f.reps,load:c.total,rir:f.rir,quality:bool(f.quality)};stateChanged();break}
  case 'resume':navTo('sessao');break;
  case 'template':templateModal(id);break;
@@ -100,7 +112,7 @@ async function handleAction(el){
  case 'csv':csv();break;
  case 'import':showModal('Importar backup',form('import','<p>Este backup substituirá os dados atuais. Exporte uma cópia antes.</p><label>Arquivo JSON<input type="file" accept=".json,application/json" name="file" required></label>'+check('Confirmo a substituição dos dados locais','confirm',false),'Importar'));break;
  case 'reset':if(window.prompt('Digite APAGAR para remover todos os dados pessoais locais.')==='APAGAR'){stopGps();unlock();s=defaultState();modal=null;page='inicio';stateChanged()}break;
- case 'restore-templates':if(confirmDelete('Restaurar as fichas A/B padrão? As fichas atuais serão arquivadas e o histórico preservado.')){s.archivedTemplates??=[];s.archivedTemplates.push(...s.templates.filter(t=>['a','b'].includes(t.id)).map(t=>structuredClone(t)));s.templates=[...structuredClone(original),...s.templates.filter(t=>!['a','b'].includes(t.id))];stateChanged()}break;
+ case 'restore-templates':if(confirmDelete('Restaurar as fichas A/B/C padrão? As fichas atuais serão arquivadas e o histórico preservado.')){d.restoreOriginalTemplates(s);stateChanged();toast('Fichas A, B e C restauradas. Histórico preservado.')}break;
  case 'reset-settings':if(confirmDelete('Restaurar somente as configurações e metas iniciais?')){const b=defaultState();s.settings=b.settings;s.goals={...b.goals,workouts:s.programConfirmedOn?4:3,rest:s.programConfirmedOn?3:4};stateChanged()}break;
  case 'install':if(installEvent){await installEvent.prompt();installEvent=null}else toast('No navegador, abra o menu e selecione Instalar app ou Adicionar à tela inicial (HTTPS/localhost).');break;
  }

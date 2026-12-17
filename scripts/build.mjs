@@ -13,7 +13,7 @@ for(const f of sources)await copyFile('src/'+f,'dist/'+release+'/'+f);
 const model=await readFile('index.html','utf8');
 const html=model.replaceAll('./src/','./'+release+'/');
 await writeFile('dist/index.html',html,'utf8');
-const worker=(await readFile('sw.js','utf8')).replace("const CACHE='ritmo-v6'","const CACHE='ritmo-release-"+release+"'").replaceAll('./src/','./'+release+'/');
+const worker=(await readFile('sw.js','utf8')).replace(/const CACHE='[^']+'/,"const CACHE='ritmo-release-"+release+"'").replaceAll('./src/','./'+release+'/');
 await writeFile('dist/sw.js',worker,'utf8');
 await writeFile('dist/release.json',JSON.stringify({version,assets:release})+'\n','utf8');
 await writeFile('dist/_headers',"/**\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'\n  Cache-Control: no-cache\n");

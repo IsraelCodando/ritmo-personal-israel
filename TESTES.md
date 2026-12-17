@@ -48,3 +48,9 @@ A versão anterior foi conferida em navegador Chromium integrado, em 390px e 128
 - 33/33 testes aprovados. Novos testes cobrem data brasileira, treino do dia diferente da sessão atual, ordem visual da montagem, build versionado, precache do release gerado e simulação de requisição nova com cache anterior.
 - lint/typecheck: 14 módulos aprovados na checagem sintática Node. Build estático aprovado.
 - Conferência no navegador do deploy anterior: Treino C, instruções de recuperação ativa e carga de peso corporal apareceram na publicação 1.3.0. A versão 1.4.0 ainda não foi publicada nem conferida em produção.
+
+## Atualização 1.5.0 — seleção de sessão
+
+- 37/37 testes Node aprovados, incluindo quatro novos cenários: troca A → B → C, preservação de sessão completa, ações corretas do painel/cabeçalho e restauração das fichas originais sem duplicar C ou modificar histórico.
+- Lint e typecheck: 14 módulos verificados sintaticamente pelo Node (não são lint semântico nem TypeScript). Build estático e testes offline simulados aprovados.
+- Não houve push, deploy ou validação ponta a ponta desta versão no navegador/dispositivo real.

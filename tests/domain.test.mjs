@@ -1,5 +1,52 @@
 ﻿import test from 'node:test';import assert from 'node:assert/strict';import {defaultState,templates,exercises} from '../src/data.js';import * as D from '../src/domain.js';import * as V from '../src/views.js';import * as P from '../src/pages.js';
 const date='2026-12-15',first='2026-12-14',now=Date.UTC(2026,11,15,15,0),state=()=>defaultState(first);
+test('A, B e C nunca reutilizam silenciosamente a sessão anterior',()=>{
+ const s=state(),wed='2026-12-16',thu='2026-12-17';
+ const a=D.startWorkout(s,'a',date,{now}).session;
+ assert.equal(a.items[0].exerciseId,'floor');
+ D.completeSet(a,{reps:10,load:2.5,rir:3,quality:true},now+1000);
+ assert.equal(D.startWorkout(s,'a',date,{now:now+2000}).decision,'resume');
+ assert.equal(D.startWorkout(s,'a',wed,{now}).decision,'conflict');
+ assert.equal(D.startWorkout(s,'b',wed,{now}).decision,'conflict');
+ assert.equal(s.active.id,a.id);assert.equal(s.sessions.length,0);
+ const b=D.startWorkout(s,'b',wed,{confirmSwitch:true,now:now+86400000}).session;
+ assert.equal(b.items[0].exerciseId,'goblet');assert.equal(b.records,undefined);
+ assert.notEqual(b.id,a.id);assert.equal(b.date,wed);assert.equal(D.completedSets(b),0);
+ assert.equal(s.sessions[0].id,a.id);assert.equal(s.sessions[0].status,'cancelled');
+ assert.equal(s.sessions[0].items[0].records[0].load,2.5);
+ D.finishSession(s,'completed',null,'',now+86410000);
+ const c=D.startWorkout(s,'recovery',thu,{now:now+172800000}).session;
+ assert.deepEqual(c.items.map(i=>i.exerciseId),['bird','deadbug']);assert.equal(c.light,true);
+ assert.equal(s.sessions.length,2);assert.equal(s.sessions[1].templateId,'b');
+ assert.equal(D.completedSets(c),0);
+});
+test('troca confirmada conserva uma sessão totalmente concluída',()=>{
+ const s=state(),a=D.startWorkout(s,'recovery',date,{now}).session;
+ for(const i of a.items)i.records=Array.from({length:i.sets},()=>({reps:8,load:0,rir:3,quality:true}));
+ const n=D.startWorkout(s,'b',D.shiftDate(date,1),{confirmSwitch:true,now:now+10000});
+ assert.equal(n.previous.status,'completed');assert.equal(D.completedSets(n.previous),2);
+ assert.equal(n.session.templateId,'b');
+});
+test('dashboard oferece ficha programada e não um botão de retomada incorreto',()=>{
+ const s=state();D.startWorkout(s,'a',first,{now});
+ const h=V.dashboard(s,date);
+ assert.match(h,/data-action="start" data-id="recovery">Iniciar Treino C/);
+ assert.match(h,/Bird dog/);assert.doesNotMatch(h,/Retomar Treino A/);
+ assert.match(V.sessionDayContext(s,date),/Abrir Treino C de hoje/);
+ assert.match(V.dashboard(s,first),/data-action="resume" data-id="a">Retomar Treino A/);
+});
+test('restauração de A/B/C arquiva fichas divergentes, elimina duplicatas e mantém histórico',()=>{
+ const s=state();s.templates.find(t=>t.id==='b').items=structuredClone(s.templates[0].items);
+ s.templates.push(structuredClone(s.templates.find(t=>t.id==='recovery')));
+ s.templates.push({...structuredClone(s.templates[0]),id:'personal'});
+ const old=D.startWorkout(s,'b',date,{now}).session;
+ D.finishSession(s,'completed',null,'',now+1000);
+ D.restoreOriginalTemplates(s);
+ assert.deepEqual(s.templates.map(t=>t.id),['a','b','recovery','personal']);
+ assert.equal(s.templates.find(t=>t.id==='b').items[0].exerciseId,'goblet');
+ assert.equal(s.sessions[0].id,old.id);assert.equal(s.sessions[0].items[0].exerciseId,'floor');
+ assert.equal(s.archivedTemplates.length,4);
+});
 test('perfil inicial privado, fichas e biblioteca sem histórico fictício',()=>{const s=state();assert.equal(s.profile.age,null);assert.equal(s.profile.weight,null);assert.equal(s.profile.height,null);assert.equal(s.profileReview,true);assert.equal(s.sessions.length,0);assert.equal(s.walks.length,0);assert.equal(s.templates[0].items.reduce((n,i)=>n+i.sets,0),14);assert.equal(s.templates[1].items.reduce((n,i)=>n+i.sets,0),17);assert.equal(s.exercises.length,25);assert.match(s.profile.goal,/força/);assert.ok(!/emagrecimento|redução de gordura/i.test(s.profile.goal))});
 test('seleção automática da adaptação no fuso São Paulo, A/B alterna entre semanas',()=>{const s=state();assert.equal(D.dateKey(Date.UTC(2026,11,16,1)),date);assert.equal(D.weekStart(date),first);const training=Array.from({length:14},(_,i)=>D.shiftDate(first,i)).flatMap(day=>D.eventsFor(s,day).filter(e=>e.type==='workout'));assert.deepEqual(training.map(e=>e.date),['2026-12-14','2026-12-15','2026-12-16','2026-12-17','2026-12-18','2026-12-21','2026-12-22','2026-12-23','2026-12-24','2026-12-25']);assert.deepEqual(training.map(e=>e.templateId),['a','recovery','b','recovery','a','b','recovery','a','recovery','b']);assert.equal(D.eventsFor(s,date).find(e=>e.type==='workout').templateId,'recovery');assert.deepEqual(D.eventsFor(s,'2026-12-19').map(e=>e.type),['rest']);assert.deepEqual(D.eventsFor(s,'2026-12-20').map(e=>e.type),['rest'])});
 test('agenda exceção e reagendamento preserva recorrência',()=>{const s=state();s.exceptions.push({id:'x',date:first,sourceId:'program-1',deleted:true},{id:'y',date:'2026-12-16',type:'workout',templateId:'a',time:'11:00'});assert.equal(D.eventsFor(s,first).some(e=>e.type==='workout'),false);assert.deepEqual(D.eventsFor(s,'2026-12-16').filter(e=>e.type==='workout').map(e=>e.templateId),['a']);assert.equal(D.eventsFor(s,'2026-12-21').find(e=>e.type==='workout').templateId,'b')});
@@ -102,7 +149,7 @@ test('migração da agenda antiga para 5 dias preserva ciclo confirmado, histór
 test('cabeçalho do treino mostra data brasileira, plano do dia e sessão diferente sem alterar agenda',()=>{
  const s=state(),a=D.newSession(s,s.templates[0],date,now);s.active=a;
  const h=V.sessionDayContext(s,date);
- assert.match(h,/Terça-feira, 15 de dezembro de 2026/i);assert.match(h,/Programado:/);assert.match(h,/Treino C/);assert.match(h,/Sessão atual: Treino A/);assert.match(h,/v1\.4\.0/);
+ assert.match(h,/Terça-feira, 15 de dezembro de 2026/i);assert.match(h,/Programado:/);assert.match(h,/Treino C/);assert.match(h,/Sessão atual: Treino A/);assert.match(h,/v1\.5\.0/);
  const out=V.session(s);assert.ok(out.indexOf('session-day')<out.indexOf('Montagem sugerida'));assert.ok(out.indexOf('Montagem sugerida')<out.indexOf('Demonstração esquemática'));assert.match(out,/1 × 1,25 kg em cada lado/);
  assert.match(V.sessionDayContext(s,'2026-12-19'),/Descanso ou atividade livre/);assert.match(V.sessionDayContext(s,'2026-12-19'),/Sessão iniciada em/);
  assert.equal(s.active.id,a.id);assert.equal(s.sessions.length,0);
