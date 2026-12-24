@@ -20,7 +20,7 @@ function render(){if(!s)return;document.body.classList.toggle('light',s.settings
  const content=({inicio:()=>ui.dashboard(s),treinos:()=>ui.workouts(s),biblioteca:()=>ui.library(s,filters),agenda:()=>pages.agenda(s,calendar),evolucao:()=>pages.evolution(s,evo),historico:()=>pages.history(s,hist),cardio:()=>pages.cardio(s),perfil:()=>pages.profile(s),equipamentos:()=>pages.equipment(s),habitos:()=>pages.habits(s),sessao:()=>s.active?ui.session(s):ui.dashboard(s)})[page]?.()??ui.dashboard(s);
  root.innerHTML='<div class="shell"><aside class="sidebar"><div class="brand"><div class="mark">R</div><div>ritmo<small>MEU TREINO</small></div></div>'+navMarkup(nav,'nav')+'<div class="sidebar-foot"><span class="dot"></span> Local e privado<br>Sem conta ou assinatura.<br>Ritmo v'+APP_VERSION+'</div></aside><main class="main">'+(s.active&&page!=='sessao'?'<div class="notice">'+row('<div><b>Em andamento: '+esc(s.active.name)+'</b><p>'+dateLabel(s.active.date)+'</p></div>',button('Retomar '+s.active.name,'resume','primary small'))+'</div>':'')+content+'</main>'+navMarkup(nav.slice(0,5),'bottom')+'</div>'+
  (modal?'<div class="modal-layer" role="presentation"><section role="dialog" aria-modal="true" aria-label="'+esc(modal.title)+'" class="card modal">'+row('<h2>'+esc(modal.title)+'</h2>',button('Fechar','close','small'))+'<div class="stack">'+modal.content+'</div></section></div>':'');
- drawAll();
+ drawAll([...(s.active?.items.map(i=>i.exercise)??[]),...s.exercises]);
 }
 function getForm(el){return Object.fromEntries(new FormData(el))}
 function valid(v,min,max,required=true){const n=d.asNumber(v,min,max);if(required&&n===null)throw Error('Informe valores numéricos válidos.');return n}
@@ -110,10 +110,12 @@ async function handleAction(el){
  case 'plate-delete':if(confirmDelete('Remover este tipo de anilha?')){s.equipment.plates.splice(v,1);stateChanged()}break;
  case 'backup':download('ritmo-backup.json',JSON.stringify({format:'ritmo',state:s},null,2),'application/json');break;
  case 'csv':csv();break;
+ case 'water-add':{const w=d.addWater(s,Number(el.dataset.value));stateChanged();toast(w.reached?'Meta de água batida! '+ui.liters(w.ml)+' hoje.':'+'+el.dataset.value+' ml. '+(w.done?'Total: '+ui.liters(w.ml):'Faltam '+ui.liters(w.left)));break}
+ case 'water-edit':{const w=d.waterDay(s,el.dataset.date);showModal('Água em '+dateLabel(w.date),form('water-day','<input type="hidden" name="date" value="'+esc(w.date)+'">'+num('Total do dia (ml)','ml',w.ml,0,d.WATER_MAX,'10')));break}
  case 'import':showModal('Importar backup',form('import','<p>Este backup substituirá os dados atuais. Exporte uma cópia antes.</p><label>Arquivo JSON<input type="file" accept=".json,application/json" name="file" required></label>'+check('Confirmo a substituição dos dados locais','confirm',false),'Importar'));break;
  case 'reset':if(window.prompt('Digite APAGAR para remover todos os dados pessoais locais.')==='APAGAR'){stopGps();unlock();s=defaultState();modal=null;page='inicio';stateChanged()}break;
  case 'restore-templates':if(confirmDelete('Restaurar as fichas A/B/C padrão? As fichas atuais serão arquivadas e o histórico preservado.')){d.restoreOriginalTemplates(s);stateChanged();toast('Fichas A, B e C restauradas. Histórico preservado.')}break;
- case 'reset-settings':if(confirmDelete('Restaurar somente as configurações e metas iniciais?')){const b=defaultState();s.settings=b.settings;s.goals={...b.goals,workouts:s.programConfirmedOn?4:3,rest:s.programConfirmedOn?3:4};stateChanged()}break;
+ case 'reset-settings':if(confirmDelete('Restaurar somente as configurações e metas iniciais?')){const b=defaultState();s.settings=b.settings;s.goals={...b.goals,workouts:s.programConfirmedOn?4:3,rest:s.programConfirmedOn?3:4};d.setWaterGoal(s,b.water.goal);stateChanged()}break;
  case 'install':if(installEvent){await installEvent.prompt();installEvent=null}else toast('No navegador, abra o menu e selecione Instalar app ou Adicionar à tela inicial (HTTPS/localhost).');break;
  }
 }
@@ -142,7 +144,9 @@ async function handleForm(el){
  if(!pages.measurements.some(([k])=>m[k]!=null)&&!m.photo&&!m.notes.trim())throw Error('Informe uma medida, foto ou observação.');s.measures=s.measures.filter(x=>x.id!==m.id);s.measures.push(m);break}
  case 'measurement-filter':evo.measure=f.measure;render();return;
  case 'range':if(f.range==='custom'&&(!f.from||!f.to||f.from>f.to))throw Error('Intervalo inválido.');hist=f;render();return;
- case 'habit':if(!f.date)throw Error('Informe data.');{let h={id:d.uid(),date:f.date,water:valid(f.water,0,15,false),sleep:valid(f.sleep,0,24,false),quality:valid(f.quality,1,10,false),energy:valid(f.energy,1,10,false),fatigue:valid(f.fatigue,1,10,false),difficulty:valid(f.difficulty,1,10,false),mobility:bool(f.mobility),warmup:bool(f.warmup),discomfort:f.discomfort,notes:f.notes};s.habits.push(h);break}
+ case 'water-goal':d.setWaterGoal(s,valid(f.goal,250,10000));break;
+ case 'water-day':d.setWater(s,valid(f.ml,0,d.WATER_MAX),f.date);break;
+ case 'habit':if(!f.date)throw Error('Informe data.');{let h={id:d.uid(),date:f.date,sleep:valid(f.sleep,0,24,false),quality:valid(f.quality,1,10,false),energy:valid(f.energy,1,10,false),fatigue:valid(f.fatigue,1,10,false),difficulty:valid(f.difficulty,1,10,false),mobility:bool(f.mobility),warmup:bool(f.warmup),discomfort:f.discomfort,notes:f.notes};s.habits.push(h);break}
  case 'import':{if(!bool(f.confirm)||!f.file?.size)throw Error('Selecione o arquivo e confirme.');if(f.file.size>50*1024*1024)throw Error('Arquivo acima de 50 MB.');let incoming;try{incoming=d.validateBackup(JSON.parse(await f.file.text()))}catch(e){throw Error('Backup inválido: '+e.message)}stopGps();unlock();s=incoming;if(s.activeWalk)s.activeWalk.gpsEnabled=false;page=s.active?'sessao':'inicio';break}
  default:return;
  }

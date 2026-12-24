@@ -43,7 +43,7 @@ export const cycleInfo=[
  ['Progressão','Se estiver recuperado, confirme quatro sessões A/B e C leve na quarta. Não aumente o volume se ainda estiver fatigado.'],
  ['Evolução','Avalie o histórico e a execução; considere pequenos aumentos de carga, sem alterações automáticas.']
 ];
-export const APP_VERSION='1.5.0';
+export const APP_VERSION='1.7.0';
 export const PROGRAM_VERSION=2;
 // Separate revision from the training cycle: updating inventory never resets adaptation or history.
 export const LOAD_GUIDE_VERSION=1;
@@ -63,4 +63,6 @@ export const initialSchedule=(phase='adaptation')=>[0,1,2,3,4,5,6].flatMap(day=>
  const templateId=phase==='regular'?[null,'a','b','recovery','a','b',null][day]:alternating?'a':[2,4].includes(day)?'recovery':null;
  return [{id:'program-'+day,managed:true,alternate:alternating,day,type:templateId?'workout':'rest',templateId,title:templateId?'':'Descanso completo',time:'10:00',minutes:templateId==='recovery'?15:templateId?45:0}];
 });
-export const defaultState=(today=localDay())=>({version:1,programVersion:PROGRAM_VERSION,loadGuideVersion:LOAD_GUIDE_VERSION,weeklyPlanVersion:WEEKLY_PLAN_VERSION,scheduleSince:today,programAnchor:today,programConfirmedOn:null,scheduleHistory:[],archivedTemplates:[],profileReview:true,profile:{name:'',age:null,weight:null,height:null,heightNote:'',level:'Iniciante',location:'Em casa',goal:DEFAULT_GOAL,preference:'Poucos exercícios por grupo muscular'},equipment:{kit:20,handles:2,handleWeight:0,barWeight:0,kettlebellWeight:0,maxLoad:0,plates:structuredClone(KIT_PLATES),target:2.5,mode:'dumbbell'},exercises:structuredClone(exercises),templates:structuredClone(templates),schedule:initialSchedule(),exceptions:[],sessions:[],active:null,walks:[],activeWalk:null,measures:[],habits:[],cycleStart:null,fullSets:false,goals:{workouts:5,walks:0,minutes:0,rest:2},settings:{sound:true,vibration:true,notifications:false,theme:'dark',units:'kg',defaultRest:90},lastReport:null});
+// Mililitros por dia; ponto de partida que a pessoa ajusta.
+export const WATER_GOAL=2000;
+export const defaultState=(today=localDay())=>({version:1,programVersion:PROGRAM_VERSION,loadGuideVersion:LOAD_GUIDE_VERSION,weeklyPlanVersion:WEEKLY_PLAN_VERSION,scheduleSince:today,programAnchor:today,programConfirmedOn:null,scheduleHistory:[],archivedTemplates:[],profileReview:true,profile:{name:'',age:null,weight:null,height:null,heightNote:'',level:'Iniciante',location:'Em casa',goal:DEFAULT_GOAL,preference:'Poucos exercícios por grupo muscular'},equipment:{kit:20,handles:2,handleWeight:0,barWeight:0,kettlebellWeight:0,maxLoad:0,plates:structuredClone(KIT_PLATES),target:2.5,mode:'dumbbell'},exercises:structuredClone(exercises),templates:structuredClone(templates),schedule:initialSchedule(),exceptions:[],sessions:[],active:null,walks:[],activeWalk:null,measures:[],habits:[],water:{goal:WATER_GOAL,days:{}},cycleStart:null,fullSets:false,goals:{workouts:5,walks:0,minutes:0,rest:2},settings:{sound:true,vibration:true,notifications:false,theme:'dark',units:'kg',defaultRest:90},lastReport:null});

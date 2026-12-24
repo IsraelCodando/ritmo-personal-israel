@@ -149,8 +149,8 @@ test('migração da agenda antiga para 5 dias preserva ciclo confirmado, histór
 test('cabeçalho do treino mostra data brasileira, plano do dia e sessão diferente sem alterar agenda',()=>{
  const s=state(),a=D.newSession(s,s.templates[0],date,now);s.active=a;
  const h=V.sessionDayContext(s,date);
- assert.match(h,/Terça-feira, 15 de dezembro de 2026/i);assert.match(h,/Programado:/);assert.match(h,/Treino C/);assert.match(h,/Sessão atual: Treino A/);assert.match(h,/v1\.5\.0/);
- const out=V.session(s);assert.ok(out.indexOf('session-day')<out.indexOf('Montagem sugerida'));assert.ok(out.indexOf('Montagem sugerida')<out.indexOf('Demonstração esquemática'));assert.match(out,/1 × 1,25 kg em cada lado/);
+ assert.match(h,/Terça-feira, 15 de dezembro de 2026/i);assert.match(h,/Programado:/);assert.match(h,/Treino C/);assert.match(h,/Sessão atual: Treino A/);assert.match(h,/v1\.7\.0/);
+ const out=V.session(s);assert.ok(out.indexOf('session-day')<out.indexOf('Montagem sugerida'));assert.ok(out.indexOf('Montagem sugerida')<out.indexOf('data-demo='));assert.match(out,/1 × 1,25 kg em cada lado/);
  assert.match(V.sessionDayContext(s,'2026-12-19'),/Descanso ou atividade livre/);assert.match(V.sessionDayContext(s,'2026-12-19'),/Sessão iniciada em/);
  assert.equal(s.active.id,a.id);assert.equal(s.sessions.length,0);
 });

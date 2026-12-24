@@ -7,7 +7,7 @@ import {APP_VERSION} from '../src/data.js';
 test('build usa diretório de release por conteúdo e instala todos os recursos versionados',async()=>{
  execFileSync(process.execPath,['scripts/build.mjs'],{stdio:'pipe'});
  const pkg=JSON.parse(await readFile('package.json','utf8')),release=JSON.parse(await readFile('dist/release.json','utf8'));
- assert.equal(release.version,pkg.version);assert.equal(APP_VERSION,pkg.version);assert.match(release.assets,/^src-1\.5\.0-[a-f0-9]{12}$/);
+ assert.equal(release.version,pkg.version);assert.equal(APP_VERSION,pkg.version);assert.match(release.assets,/^src-1\.7\.0-[a-f0-9]{12}$/);
  const html=await readFile('dist/index.html','utf8');assert.ok(html.includes('./'+release.assets+'/app.js'));assert.ok(html.includes('./'+release.assets+'/style.css'));assert.ok(!html.includes('./src/app.js'));
  const code=await readFile('dist/sw.js','utf8');assert.match(code,/ritmo-release-src-/);
  const events={},cached=[];const cache={addAll:async list=>cached.push(...list),match:async req=>cached.includes(typeof req==='string'?req:'')?{ok:true,offline:true}:undefined};

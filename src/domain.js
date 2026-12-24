@@ -1,4 +1,4 @@
-﻿import {defaultState,initialSchedule,PROGRAM_VERSION,DEFAULT_GOAL,LOAD_GUIDE_VERSION,WEEKLY_PLAN_VERSION,KIT_PLATES,LOAD_GUIDES,templates as currentTemplates,exercises as currentExercises} from './data.js';
+﻿import {defaultState,initialSchedule,PROGRAM_VERSION,DEFAULT_GOAL,LOAD_GUIDE_VERSION,WEEKLY_PLAN_VERSION,KIT_PLATES,WATER_GOAL,LOAD_GUIDES,templates as currentTemplates,exercises as currentExercises} from './data.js';
 export const TZ='America/Sao_Paulo';
 export const uid=()=>globalThis.crypto?.randomUUID?.()??String(Date.now())+'-'+Math.random().toString(36).slice(2);
 export const dateKey=(time=Date.now())=>new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(time));
@@ -205,6 +205,7 @@ export function validateBackup(data){
  if(!s.walks.every(w=>w&&typeof w.date==='string'&&asNumber(w.duration,0,86400000)!=null)||s.activeWalk&&!validTimer(s.activeWalk.timer))fail();
  if(!s.measures.every(m=>m&&day(m.date)&&['weight','height','abdomen','waist','chest','arms','forearms','thighs','calves'].every(k=>m[k]==null||asNumber(m[k],.1,500)!=null)&&(!m.photo||typeof m.photo==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(m.photo))))fail();
  if(!s.habits.every(h=>h&&day(h.date)&&str(h.id,200)))fail();
+ if(s.water!==undefined&&(!s.water||asNumber(s.water.goal,250,10000)==null||!s.water.days||typeof s.water.days!=='object'||Array.isArray(s.water.days)||!Object.entries(s.water.days).every(([k,v])=>day(k)&&v&&asNumber(v.ml,0,WATER_MAX)!=null&&asNumber(v.goal,250,10000)!=null)))fail();
  if(!s.schedule.every(e=>e&&typeof e.id==='string'&&asNumber(e.day,0,6)!=null&&['workout','walk','rest','custom'].includes(e.type)&&/^\d\d:\d\d$/.test(e.time))||!s.exceptions.every(e=>e&&day(e.date)&&str(e.id,200)&&(e.deleted||['workout','walk','rest','custom'].includes(e.type))))fail();
  if(!Array.isArray(s.equipment.plates)||!s.equipment.plates.every(p=>asNumber(p.weight,0.01,100)!=null&&asNumber(p.qty,1,100)!=null))fail();
  if(s.programVersion!=null&&s.programVersion!==PROGRAM_VERSION)fail();
@@ -216,3 +217,20 @@ export function validateBackup(data){
  // Do not merge in the current programVersion when restoring a legacy backup before migration.
  return migrateState({...defaultState(),...structuredClone(s),programVersion:s.programVersion,loadGuideVersion:s.loadGuideVersion,weeklyPlanVersion:s.weeklyPlanVersion});
 }
+// Água: total e meta de cada dia, em ml. A meta fica gravada no dia para que mudá-la não reescreva o passado.
+export const WATER_MAX=15000;
+export const waterGoal=s=>s.water?.goal??WATER_GOAL;
+export function waterDay(s,key=dateKey()){
+ const saved=s.water?.days?.[key],old=saved?null:s.habits.filter(h=>h.date===key&&h.water!=null).at(-1);
+ const ml=saved?.ml??Math.round((old?.water??0)*1000),goal=key===dateKey()?waterGoal(s):saved?.goal??waterGoal(s);
+ return {date:key,ml,goal,done:ml>=goal,left:Math.max(0,goal-ml)};
+}
+export function setWater(s,ml,key=dateKey()){
+ const day=waterDay(s,key);s.water??={goal:WATER_GOAL,days:{}};
+ s.water.days[key]={ml:Math.max(0,Math.min(WATER_MAX,Math.round(ml))),goal:day.goal};
+ return {...waterDay(s,key),reached:!day.done&&waterDay(s,key).done};
+}
+export const addWater=(s,ml,key=dateKey())=>setWater(s,waterDay(s,key).ml+ml,key);
+export function setWaterGoal(s,goal,key=dateKey()){s.water??={goal:WATER_GOAL,days:{}};s.water.goal=goal;if(s.water.days[key])s.water.days[key].goal=goal}
+/** Dias seguidos com a meta batida; hoje só conta depois de batida, sem quebrar a sequência antes disso. */
+export function waterStreak(s,key=dateKey()){let k=waterDay(s,key).done?key:shiftDate(key,-1),n=0;while(n<3650&&waterDay(s,k).done){n++;k=shiftDate(k,-1)}return n}

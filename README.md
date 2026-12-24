@@ -48,7 +48,7 @@ O aplicativo funciona em localhost para desenvolvimento. Acessar a máquina pela
 - src/domain.js: regras puras, fuso, timers, sessão, adaptação, cálculo de carga, validação e estatísticas.
 - src/storage.js: IndexedDB versionado (banco ritmo-private, schema v1), snapshot persistido em transação. A versão lógica do programa 2 migra o estado anterior, preservando históricos, fotos, medidas, sessões em andamento, fichas personalizadas e horários/atividades não gerenciados. Preserva cópias das fichas A/B anteriores.
 - src/views.js / pages.js: telas e componentes declarativos; src/app.js: controlador, eventos e persistência.
-- src/art.js: desenhos esquemáticos autorais em canvas; não são vídeos nem avaliação biomecânica. Consulte o passo a passo e procure orientação profissional para aprender a técnica.
+- src/moves.js: poses-chave, dicas, respiração e cinemática dos 25 exercícios, sem DOM. src/art.js: personagem 3D autoral em WebGL, sem bibliotecas nem mídia externa. É uma demonstração didática, não uma avaliação biomecânica; procure orientação profissional para aprender a técnica.
 - sw.js + manifest.webmanifest: cache da aplicação, ícones e instalabilidade. A atualização aguarda o encerramento dos clientes anteriores; altere a versão do cache quando modificar assets.
 - server.mjs: servidor de desenvolvimento local, allowlist de recursos, CSP, sem banco/credenciais.
 - scripts/: utilitários de build, checagem e ícones; tests/: testes Node.
@@ -81,3 +81,17 @@ Nem todo fluxo recebeu validação ponta a ponta física nesta atualização. Ve
 - O painel mostra os movimentos da ficha de hoje e um botão identificado pelo nome. O treino em andamento informa quando difere da agenda e permite abrir a ficha correta.
 - Em Perfil, Restaurar fichas A/B/C arquiva as versões personalizadas, restaura as três fichas originais e não altera o histórico. Use apenas se for necessário corrigir fichas editadas.
 - Após publicar a atualização, confira a versão 1.5.0 em /release.json e reabra o aplicativo. Não limpe os dados do site.
+
+## Atualização 1.6.0 — personagem 3D
+
+- Um personagem animado demonstra os 25 exercícios na sessão, na técnica e na biblioteca, com o músculo principal em laranja forte e os secundários em laranja claro.
+- A legenda acompanha a fase do movimento, com dica de execução e respiração. Há pausa, câmera lenta, ângulos prontos e rotação por arraste.
+- Em exercícios unilaterais, a sessão mostra o lado que está sendo registrado.
+- Funciona offline. Exercícios personalizados não têm animação e continuam com o passo a passo.
+- Com animações reduzidas no sistema, as miniaturas ficam paradas; a demonstração aberta se move e pode ser pausada.
+
+## Atualização 1.7.0 — água
+
+- Meta diária de água (2 L no início, editável), com botões rápidos no Início e em Recuperação, tabela dos últimos 7 dias e sequência de dias com a meta batida.
+- A meta fica gravada em cada dia: mudá-la não altera os dias anteriores. Registros antigos de água feitos em Recuperação continuam valendo.
+- Ajustes de celular: botões com pelo menos 44 px, campos que não disparam zoom, teclado numérico, tabelas que cabem na tela e respeito às áreas do entalhe e da barra inferior.

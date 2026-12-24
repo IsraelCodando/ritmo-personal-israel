@@ -1,5 +1,5 @@
-﻿const CACHE='ritmo-v7';
-const FILES=['./','./index.html','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./src/style.css','./src/data.js','./src/domain.js','./src/storage.js','./src/views.js','./src/pages.js','./src/art.js','./src/app.js'];
+﻿const CACHE='ritmo-v9';
+const FILES=['./','./index.html','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./src/style.css','./src/data.js','./src/domain.js','./src/storage.js','./src/views.js','./src/pages.js','./src/art.js','./src/moves.js','./src/app.js'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('ritmo-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{const req=event.request;if(req.method!=='GET'||new URL(req.url).origin!==self.location.origin)return;
