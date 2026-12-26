@@ -1,4 +1,4 @@
-﻿import {defaultState,initialSchedule,PROGRAM_VERSION,DEFAULT_GOAL,LOAD_GUIDE_VERSION,WEEKLY_PLAN_VERSION,KIT_PLATES,WATER_GOAL,LOAD_GUIDES,templates as currentTemplates,exercises as currentExercises} from './data.js';
+﻿import {defaultState,initialSchedule,PROGRAM_VERSION,DEFAULT_GOAL,LOAD_GUIDE_VERSION,WEEKLY_PLAN_VERSION,STRENGTH_PLAN_VERSION,KIT_PLATES,WATER_GOAL,LOAD_GUIDES,templates as currentTemplates,exercises as currentExercises} from './data.js';
 export const TZ='America/Sao_Paulo';
 export const uid=()=>globalThis.crypto?.randomUUID?.()??String(Date.now())+'-'+Math.random().toString(36).slice(2);
 export const dateKey=(time=Date.now())=>new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(time));
@@ -60,21 +60,41 @@ function migrateWeeklyPlan(old,key){
  s.weeklyPlanVersion=WEEKLY_PLAN_VERSION;
  return s;
 }
+// Instala as fichas novas (peito, martelo, abdômen com peso e corda) guardando as antigas em "Fichas anteriores".
+function migrateStrengthPlan(old,key){
+ if(old.strengthPlanVersion===STRENGTH_PLAN_VERSION)return old;
+ const s=structuredClone(old),builtIn=new Set(currentTemplates.map(t=>t.id)),previous=s.templates.filter(t=>['a','b'].includes(t.id));
+ refreshExercises(s);
+ s.archivedTemplates=[...(s.archivedTemplates??[]),...structuredClone(previous)];
+ const loads=new Map(previous.flatMap(t=>t.items).filter(i=>i.load>0).map(i=>[i.exerciseId,i]));
+ s.templates=[...structuredClone(currentTemplates).map(t=>({...t,items:t.items.map(i=>{const mine=loads.get(i.exerciseId);return mine?{...i,load:mine.load,reference:mine.reference}:i})})),...s.templates.filter(t=>!builtIn.has(t.id))];
+ setProgramSchedule(s,s.programConfirmedOn&&key>=s.programConfirmedOn?'regular':'adaptation',key);
+ ropeInsteadOfWalk(s,key);
+ s.strengthPlanVersion=STRENGTH_PLAN_VERSION;
+ return s;
+}
+function refreshExercises(s){const byId=new Map(currentExercises.map(e=>[e.id,e]));s.exercises=[...s.exercises.map(e=>byId.has(e.id)?structuredClone(byId.get(e.id)):e),...currentExercises.filter(e=>!s.exercises.some(x=>x.id===e.id)).map(e=>structuredClone(e))]}
+// Caminhadas já registradas ficam no histórico; só o que está planejado daqui para a frente vira corda.
+function ropeInsteadOfWalk(s,key){
+ for(const e of [...s.schedule,...s.exceptions.filter(e=>e.date>=key)])if(e.type==='walk'&&!e.managed&&/^caminhada/i.test(e.title??'')){e.title='Pular corda';e.minutes=Math.min(e.minutes||10,10)}
+ if(!s.goals.walks&&!s.goals.minutes){s.goals.walks=2;s.goals.minutes=20}
+ const a=s.activeWalk;if(a&&!a.rounds){const duration=Math.min(elapsed(a.timer),(a.planned||25)*60000);if(duration>=60000)s.walks.push({id:a.id,date:a.date,duration,planned:a.planned,distance:a.distanceGps>0?a.distanceGps:null,notes:''});s.activeWalk=null}
+}
 export function migrateState(old,key=dateKey()){
  if(!old)return defaultState(key);
- if(old.programVersion===PROGRAM_VERSION)return migrateWeeklyPlan(migrateLoadGuide(old),key);
+ if(old.programVersion===PROGRAM_VERSION)return migrateStrengthPlan(migrateWeeklyPlan(migrateLoadGuide(old),key),key);
  if(old.version!==1||!old.profile||!Array.isArray(old.templates)||!Array.isArray(old.schedule)||!Array.isArray(old.exercises))throw Error('Versão de dados incompatível.');
  const s=structuredClone(old);s.archivedTemplates=[...(s.archivedTemplates??[]),...s.templates.filter(t=>['a','b'].includes(t.id)).map(t=>structuredClone(t))];
  // Preserve old sessions (including active snapshots), custom fichas, exceptions, measures and settings.
- const available=new Set(s.exercises.map(e=>e.id));s.exercises.push(...currentExercises.filter(e=>!available.has(e.id)).map(e=>structuredClone(e)));
- s.templates=[...structuredClone(currentTemplates.filter(t=>t.id!=='recovery'||!s.templates.some(x=>x.id==='recovery'))),...s.templates.filter(t=>!['a','b'].includes(t.id))];
+ refreshExercises(s);
+ s.templates=[...structuredClone(currentTemplates.filter(t=>!['recovery','abs'].includes(t.id)||!s.templates.some(x=>x.id===t.id))),...s.templates.filter(t=>!['a','b'].includes(t.id))];
  s.profile={...s.profile};
  if(!s.profile.goal||/emagrecimento|redução de gordura/i.test(s.profile.goal))s.profile.goal=DEFAULT_GOAL;
  s.profileReview=true;
  s.scheduleHistory??=[];setProgramSchedule(s,'adaptation',key);
  s.programVersion=PROGRAM_VERSION;s.programAnchor=key;s.programConfirmedOn=null;s.cycleStart=null;s.fullSets=false;
- // Default walking becomes optional; personal walking records and custom scheduled activities are retained.
- s.goals.walks=0;s.goals.minutes=0;s.weeklyPlanVersion=WEEKLY_PLAN_VERSION;
+ // Personal walking records and custom scheduled activities are retained.
+ s.goals.walks=0;s.goals.minutes=0;ropeInsteadOfWalk(s,key);s.strengthPlanVersion=STRENGTH_PLAN_VERSION;s.weeklyPlanVersion=WEEKLY_PLAN_VERSION;
  return migrateLoadGuide(s);
 }
 export const elapsed=(timer,now=Date.now())=>Math.max(0,(timer.accumulated??0)+(timer.runningSince==null?0:now-timer.runningSince));
@@ -187,7 +207,41 @@ export function exerciseLoadGuide(s,item){
  if(plan.alternative!=null){const alt=make(plan.alternative);if(alt.load>choices[0].load)choices.push(alt)}
  return {...plan,base,max,choices};
 }
-export const distanceKm=(a,b)=>{const r=Math.PI/180,dlat=(b.lat-a.lat)*r,dlon=(b.lon-a.lon)*r;let v=Math.sin(dlat/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dlon/2)**2;return 6371*2*Math.asin(Math.sqrt(Math.min(1,v)))};
+/** Carga sugerida a partir do que foi registrado: a última sessão ou, se já houver séries hoje, a de agora. */
+export function loadAdvice(s,item){
+ const plan=LOAD_GUIDES[item.exerciseId],kind=getExercise(s,item.exerciseId)?.kind??item.exercise?.kind??'';
+ if(!plan?.count||item.light||kind.toLowerCase().includes('time'))return null;
+ const past=item.records?.length?item:[...s.sessions].sort((a,b)=>b.endedAt-a.endedAt).flatMap(a=>a.items).find(i=>i.exerciseId===item.exerciseId&&i.records.length);
+ if(!past)return null;
+ const sides=past.records.flatMap(r=>r.left?[r,r.left]:[r]),from=Math.max(...sides.map(r=>r.load)),reps=Math.min(...sides.filter(r=>r.load===from).map(r=>r.reps));
+ if(!from)return null;
+ const base=Number(s.equipment.handleWeight)||0,max=Number(s.equipment.maxLoad)||Infinity;
+ const options=[{load:0,side:[]},...plateCombinations(s.equipment.plates,plan.count,60)].map(c=>({...c,load:Math.round((c.load+base)*100)/100})).filter(c=>c.load<=max);
+ const same=options.find(c=>c.load===from)??{load:from,side:null},result=(direction,c)=>({direction,from,reps,load:c.load,side:c.side});
+ if(reps<item.min){
+  // Estimativa de Epley: carga com que o topo da faixa ainda deixa duas repetições de sobra.
+  const goal=from*(1+reps/30)/(1+(item.max+2)/30),lower=options.filter(c=>c.load<from),pick=lower.filter(c=>c.load<=goal).at(-1)??lower[0];
+  return pick?result('down',pick):result('keep',same);
+ }
+ const next=options.find(c=>c.load>from);
+ return s.programConfirmedOn&&next&&past.records.every(r=>r.load===from)&&progression({...past,min:item.min,max:item.max})?result('up',next):result('keep',same);
+}
+// Corda: preparação, rodadas de pulo e descansos, tudo derivado do cronômetro (sobrevive a recarregar a página).
+export const ROPE_PREP=10;
+export const ropeTotal=a=>a.rounds*a.work+(a.rounds-1)*a.rest;
+export function ropeState(a,now=Date.now()){
+ const t=elapsed(a.timer,now)/1000-ROPE_PREP,total=ropeTotal(a);
+ if(t<0)return {phase:'prep',round:1,left:-t,active:0,jumped:0};
+ if(t>=total)return {phase:'done',round:a.rounds,left:0,active:total,jumped:a.rounds*a.work};
+ const lap=a.work+a.rest,n=Math.floor(t/lap),x=t-n*lap,jumping=x<a.work;
+ return {phase:jumping?'jump':'rest',round:n+(jumping?1:2),left:jumping?a.work-x:lap-x,active:t,jumped:n*a.work+Math.min(x,a.work)};
+}
+export const newRope=(rounds,work,rest,date=dateKey(),now=Date.now())=>({id:uid(),date,kind:'rope',rounds,work,rest,timer:timerStart(now)});
+export function finishRope(s,{jumps=null,notes=''}={},now=Date.now()){
+ const a=s.activeWalk;if(!a)return null;const st=ropeState(a,now);
+ const record={id:a.id,date:a.date,kind:'rope',duration:Math.round(st.active*1000),jumped:Math.floor(st.jumped),rounds:a.rounds,work:a.work,rest:a.rest,complete:st.phase==='done',jumps,notes};
+ s.walks.push(record);s.activeWalk=null;return record;
+}
 export const asNumber=(v,min=0,max=1e5)=>v!==''&&Number.isFinite(Number(v))&&Number(v)>=min&&Number(v)<=max?Number(v):null;
 export function validateBackup(data){
  const s=data?.state??data;const fail=()=>{throw Error('Backup inválido ou versão não suportada.')};
@@ -202,7 +256,7 @@ export function validateBackup(data){
  const validTimer=t=>t&&Number.isFinite(t.accumulated)&&t.accumulated>=0&&(t.runningSince===null||Number.isFinite(t.runningSince));
  const validSession=a=>a&&typeof a.id==='string'&&typeof a.date==='string'&&validTimer(a.timer)&&Array.isArray(a.items)&&a.items.every(i=>validItem(i)&&validEx(i.exercise)&&Array.isArray(i.records)&&i.records.every(r=>asNumber(r.reps,1,999)!=null&&asNumber(r.load,0,1000)!=null));
  if(!s.sessions.every(a=>validSession(a)&&asNumber(a.duration,0,1e12)!=null&&['completed','cancelled'].includes(a.status)&&day(a.date))||s.active&&(!validSession(s.active)||!validTimer(s.active.exerciseTimer)||!Number.isInteger(s.active.index)||s.active.index<0||s.active.index>=s.active.items.length||s.active.rest&&(!validTimer(s.active.rest.timer)||asNumber(s.active.rest.duration,0,1e8)==null)))fail();
- if(!s.walks.every(w=>w&&typeof w.date==='string'&&asNumber(w.duration,0,86400000)!=null)||s.activeWalk&&!validTimer(s.activeWalk.timer))fail();
+ if(!s.walks.every(w=>w&&typeof w.date==='string'&&asNumber(w.duration,0,86400000)!=null)||s.activeWalk&&(!validTimer(s.activeWalk.timer)||s.activeWalk.rounds!=null&&(asNumber(s.activeWalk.rounds,1,60)==null||asNumber(s.activeWalk.work,5,600)==null||asNumber(s.activeWalk.rest,0,600)==null)))fail();
  if(!s.measures.every(m=>m&&day(m.date)&&['weight','height','abdomen','waist','chest','arms','forearms','thighs','calves'].every(k=>m[k]==null||asNumber(m[k],.1,500)!=null)&&(!m.photo||typeof m.photo==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(m.photo))))fail();
  if(!s.habits.every(h=>h&&day(h.date)&&str(h.id,200)))fail();
  if(s.water!==undefined&&(!s.water||asNumber(s.water.goal,250,10000)==null||!s.water.days||typeof s.water.days!=='object'||Array.isArray(s.water.days)||!Object.entries(s.water.days).every(([k,v])=>day(k)&&v&&asNumber(v.ml,0,WATER_MAX)!=null&&asNumber(v.goal,250,10000)!=null)))fail();
@@ -211,11 +265,12 @@ export function validateBackup(data){
  if(s.programVersion!=null&&s.programVersion!==PROGRAM_VERSION)fail();
  if(s.loadGuideVersion!=null&&s.loadGuideVersion!==LOAD_GUIDE_VERSION)fail();
  if(s.weeklyPlanVersion!=null&&s.weeklyPlanVersion!==WEEKLY_PLAN_VERSION)fail();
+ if(s.strengthPlanVersion!=null&&s.strengthPlanVersion!==STRENGTH_PLAN_VERSION)fail();
  if(s.scheduleHistory!=null&&(!Array.isArray(s.scheduleHistory)||s.scheduleHistory.length>10000||!s.scheduleHistory.every(h=>h&&day(h.from)&&day(h.until)&&h.from<h.until&&day(h.anchor)&&Array.isArray(h.schedule)&&h.schedule.every(e=>e&&str(e.id,200)&&asNumber(e.day,0,6)!=null&&['workout','walk','rest','custom'].includes(e.type)))))fail();
  if(s.archivedTemplates!=null&&(!Array.isArray(s.archivedTemplates)||s.archivedTemplates.length>1000||!s.archivedTemplates.every(t=>t&&str(t.id,200)&&str(t.name,200)&&Array.isArray(t.items)&&t.items.every(validItem))))fail();
  if(s.programVersion===PROGRAM_VERSION&&(!day(s.programAnchor)||s.programConfirmedOn!=null&&!day(s.programConfirmedOn)))fail();
  // Do not merge in the current programVersion when restoring a legacy backup before migration.
- return migrateState({...defaultState(),...structuredClone(s),programVersion:s.programVersion,loadGuideVersion:s.loadGuideVersion,weeklyPlanVersion:s.weeklyPlanVersion});
+ return migrateState({...defaultState(),...structuredClone(s),programVersion:s.programVersion,loadGuideVersion:s.loadGuideVersion,weeklyPlanVersion:s.weeklyPlanVersion,strengthPlanVersion:s.strengthPlanVersion});
 }
 // Água: total e meta de cada dia, em ml. A meta fica gravada no dia para que mudá-la não reescreva o passado.
 export const WATER_MAX=15000;
